@@ -1,1 +1,1 @@
-https://github.com/TheILICH/Mobile_ProblemLog.git
+https://github.com/TheILICH/problemlog_mobile.git
