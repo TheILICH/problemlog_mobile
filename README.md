@@ -1,45 +1,53 @@
-# ProblemLog (Android)
+# ProblemLog: Codeforces API (Retrofit)
 
-ProblemLog is an Android app for tracking my Codeforces practice. I save problems i tried, log every attempt with verdict and minutes, and the app shows what to redo and which topics are weak. It can also load new problems straight from the Codeforces API.
+ProblemLog is my Android app for tracking Codeforces practice. In this update i connected it to the **Codeforces REST API** with Retrofit, so i can find new problems to practice right inside the app and add them to my log.
 
-Built with Kotlin, Jetpack Compose, Room and Retrofit.
+## What was added
 
-## Features
+**Browse tab**
+- new 4th tab in the bottom bar: **Browse**
+- loads real problems from `https://codeforces.com/api/problemset.problems?tags=...`
+- pick a topic (dp, greedy, math, graphs, binary search...) and a rating range (800-1199, 1200-1599, 1600-1999, 2000+)
+- changing the topic sends a new request, changing the rating only filters what is already loaded
+- problems are shown in a `LazyColumn` with stable keys, most solved first: id, title, rating, tags and how many people solved it
+- **Add** saves the problem to my local database as todo. the button then turns into **In log** and opens the problem detail. the new problem also shows up on the Problems and Stats tabs right away
 
-- **Problems**: list, detail, add, edit and delete (with confirm dialog). form checks id like `4A`, no duplicates, rating 800-3500, at least one tag
-- **Attempt history**: log verdict + minutes. AC marks a problem solved, a fail on a todo problem moves it to attempted. **Undo** removes the last attempt and status goes back
-- **Review**: problems whose last attempt failed or that were solved more than 14 days ago
-- **Stats**: solved count, AC rate, time spent, progress per tag and rating, weak spot tag
-- **Search, filters, sorting** on the problem list
-- **Browse Codeforces**: pick a topic and rating range, see real problems from the API (most solved first) and add them to your log with one tap
+**Loading, success and error states**
+- **loading**: spinner with "Loading dp problems from Codeforces..."
+- **success**: the list, or "No problems here" if nothing is in that rating range
+- **error**: readable message and a **Retry** button (no internet, server error, or Codeforces call limit)
 
-All data is saved in a local database, so it stays after closing the app. A change on one screen shows on all other screens right away.
+## How it works
 
-## Architecture
+Data goes **Codeforces API → Repository → ViewModel → Browse screen**. The screen never calls Retrofit itself.
 
-MVVM, data goes **Room / API → Repository → ViewModel → screens**.
+| Part | File | What it does |
+|---|---|---|
+| API interface | `data/remote/CodeforcesApi.kt` | Retrofit interface, one `suspend` function `getProblems(tags)` = `GET problemset.problems?tags=...`, Gson converter |
+| Data classes | `data/remote/CodeforcesDto.kt` | same shape as the json: `CfResponse<T>` (status, comment, result), `CfProblemset`, `CfProblem`, `CfProblemStat` |
+| Repository | `data/ProblemRepository.kt` | `fetchCodeforcesProblems(tag)`: calls the api, checks `status == "OK"`, joins solved counts, drops unrated problems, sorts. network and http errors become one `BrowseException` with a message. results are cached per topic |
+| Rules | `logic/Browse.kt` | topic list, rating ranges, `inBucket` filter, `toProblem()` for saving |
+| ViewModel | `ui/ProblemsViewModel.kt` | screen state as sealed interface `BrowseResult` = `Loading` / `Success` / `Error`. request runs in `viewModelScope.launch` (coroutine), old request is cancelled when topic changes |
+| Screen | `ui/screens/BrowseScreen.kt` | collects state with `collectAsStateWithLifecycle()`, draws chips, list and the 3 states |
 
-```
-data/local/    Room: entities, DAO, database
-data/remote/   Retrofit: CodeforcesApi + json data classes
-data/          ProblemRepository (only class that uses Room and the API), models
-logic/         plain Kotlin rules: status, review, filters, stats, browse
-ui/            ProblemsViewModel, navigation, screens, reusable components
-```
+- Retrofit `suspend` functions do the network call off the main thread, so the UI never freezes
+- the result lives in the ViewModel, so rotating the phone does not send a new request
+- Codeforces allows 1 request per 2 seconds, the cache helps to not hit that limit when switching topics back
+- the app needs the `INTERNET` permission in `AndroidManifest.xml`
 
-- **Room**: two tables, `problems` and `attempts` (foreign key, delete cascades). the DAO returns a `Flow`, so the UI updates by itself after every change
-- **Retrofit**: `GET problemset.problems?tags=...` as a `suspend` function. the browse screen has 3 states: loading, success, error with Retry
-- **ViewModel** exposes `StateFlow`s, screens collect them with `collectAsStateWithLifecycle()`. user actions go through ViewModel methods, never straight to the database
+## Libraries added
+
+- `com.squareup.retrofit2:retrofit:3.0.0`
+- `com.squareup.retrofit2:converter-gson:3.0.0`
 
 ## How to run
 
 1. Clone the repo and open the folder in Android Studio, wait for Gradle sync
-2. Run on an emulator or phone with Android 7.0 (API 24) or newer
-3. On first launch tap **Load sample problems** or add your own with **+**
-4. The Browse tab needs internet
+2. Run on an emulator or phone with Android 7.0 (API 24) or newer, with internet
+3. Open the **Browse** tab
 
 ## Screenshots
 
-| Problem list | Detail | Stats | Browse |
-|---|---|---|---|
-| ![Problem list](screenshots/problems.png) | ![Detail](screenshots/detail.png) | ![Stats](screenshots/stats.png) | ![Browse](screenshots/browse.png) |
+| Browse list | Error state with Retry |
+|---|---|
+| ![Browse](screenshots/browse.png) | ![Error](screenshots/browse_error.png) |
