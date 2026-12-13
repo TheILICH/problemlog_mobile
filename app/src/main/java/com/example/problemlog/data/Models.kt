@@ -52,3 +52,13 @@ data class Problem(
     val index: String
         get() = id.dropWhile { it.isDigit() }
 }
+
+
+// problem that came from codeforces api, it is not in the database until user adds it
+data class CodeforcesProblem(
+    val id: String,
+    val title: String,
+    val rating: Int,
+    val tags: List<String>,
+    val solvedCount: Int
+)

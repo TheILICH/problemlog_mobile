@@ -41,10 +41,14 @@ import com.example.problemlog.ui.screens.ProblemListRoute
 import com.example.problemlog.ui.screens.ReviewRoute
 import com.example.problemlog.ui.screens.StatsRoute
 
+import androidx.compose.material.icons.filled.Search
+import com.example.problemlog.ui.screens.BrowseRoute
+
 object Routes {
     const val PROBLEMS = "problems"
     const val REVIEW = "review"
     const val STATS = "stats"
+    const val BROWSE = "browse"
     const val DETAIL = "problem/{id}"
     const val EDIT = "edit?id={id}"
 
@@ -57,7 +61,9 @@ private data class TopLevelItem(val route: String, val label: String, val icon: 
 private val topLevelItems = listOf(
     TopLevelItem(Routes.PROBLEMS, "Problems", Icons.AutoMirrored.Filled.List),
     TopLevelItem(Routes.REVIEW, "Review", Icons.Default.Refresh),
-    TopLevelItem(Routes.STATS, "Stats", Icons.Default.Star)
+    TopLevelItem(Routes.STATS, "Stats", Icons.Default.Star),
+//    TopLevelItem(Routes.STATS, "Stats", Icons.Default.Star),
+    TopLevelItem(Routes.BROWSE, "Browse", Icons.Default.Search)
 )
 
 @Composable
@@ -118,6 +124,12 @@ fun ProblemLogApp() {
             }
             composable(Routes.STATS) {
                 StatsRoute(viewModel = viewModel)
+            }
+            composable(Routes.BROWSE) {
+                BrowseRoute(
+                    viewModel = viewModel,
+                    onOpenProblem = { id -> navController.navigate(Routes.detail(id)) }
+                )
             }
             composable(
                 route = Routes.DETAIL,
